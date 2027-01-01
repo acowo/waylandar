@@ -118,7 +118,7 @@ Item {
               id: sidebarTitle
               text: "Calendars"
               font.pixelSize: Fonts.px(20)
-              font.bold: true
+              font.weight: Font.Medium
               font.family: Fonts.headerFamily
               color: Theme.colorOnBackground
               anchors.left: parent.left

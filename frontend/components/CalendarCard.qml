@@ -4,20 +4,103 @@ import ".."
 Rectangle {
     property var eventData: null
     property bool isExpanded: false
-    property string timeFormat: "12h"
-    signal toggleExpand()
-    
-    height: isExpanded ? Math.max(110, 80 + expandedDetails.height) : 55
-    Behavior on height { NumberAnimation { duration: 250; easing.type: Easing.OutQuart } }
-    
-    color: cardMouseArea.containsMouse ? Theme.surfaceVariant : Theme.surface
-    radius: 12
-    clip: true
-    
-    // Smoothly fades the color instead of snapping instantly
-    Behavior on color { ColorAnimation { duration: 150 } }
+    property string timeFormat: "24h"
 
-    // Clicking the card toggles the expansion
+    signal toggleExpand()
+
+    readonly property int horizontalPadding: 16
+    readonly property int topRowHeight: 72
+
+    function eventStart() {
+        if (!eventData || !eventData.start)
+            return new Date()
+
+        let d = new Date(eventData.start)
+
+        if (eventData.start.length === 10) {
+            let p = eventData.start.split("-")
+            d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
+        }
+
+        return d
+    }
+
+    function eventEnd() {
+        if (!eventData || !eventData.end)
+            return eventStart()
+
+        let d = new Date(eventData.end)
+
+        if (eventData.end.length === 10) {
+            let p = eventData.end.split("-")
+            d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
+        }
+
+        return d
+    }
+
+    function formatTime(date) {
+        return date.toLocaleTimeString(
+            Qt.locale(),
+            timeFormat === "24h" ? "HH:mm" : "h:mm AP"
+        )
+    }
+
+    function formatDate(date) {
+        return date.toLocaleDateString(Qt.locale(), "ddd d MMM")
+    }
+
+    readonly property bool allDay:
+        eventData && eventData.start
+            ? eventData.start.length === 10
+            : false
+
+    readonly property string timeRange: {
+        if (!eventData || !eventData.start)
+            return ""
+
+        if (allDay)
+            return "ALL DAY"
+
+        let start = eventStart()
+        let end = eventEnd()
+
+        let result = formatTime(start)
+
+        if (eventData.end && eventData.end !== eventData.start)
+            result += "–" + formatTime(end)
+
+        return result
+    }
+
+    readonly property bool ongoing: {
+        if (!eventData || !eventData.start || allDay)
+            return false
+
+        let now = new Date()
+        return eventStart() <= now && now <= eventEnd()
+    }
+
+    height: topRowHeight + (isExpanded ? expandedDetails.height + 20 : 0)
+
+    radius: 12
+    color: cardMouseArea.containsMouse
+        ? Theme.surfaceVariant
+        : Theme.surface
+
+    clip: true
+
+    Behavior on height {
+        NumberAnimation {
+            duration: 220
+            easing.type: Easing.OutQuart
+        }
+    }
+
+    Behavior on color {
+        ColorAnimation { duration: 140 }
+    }
+
     MouseArea {
         id: cardMouseArea
         anchors.fill: parent
@@ -25,163 +108,218 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         onClicked: toggleExpand()
     }
-    
+
+    // Main event row
     Item {
         id: topRow
-        width: parent.width
-        height: 55
         anchors.top: parent.top
-        
-        // Left color accent bar
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: topRowHeight
+
         Rectangle {
             id: accentBar
-            width: 4
-            height: 34
-            anchors.left: parent.left
-            anchors.leftMargin: 16
-            anchors.verticalCenter: parent.verticalCenter
+
+            width: 3
+            height: 42
             radius: 2
-            color: eventData && eventData.calendar_color ? eventData.calendar_color : Theme.tertiary 
+
+            anchors.left: parent.left
+            anchors.leftMargin: horizontalPadding
+            anchors.verticalCenter: parent.verticalCenter
+
+            color: eventData && eventData.calendar_color
+                ? eventData.calendar_color
+                : Theme.primary
         }
 
-        // Text details container
         Column {
-            spacing: 4
             anchors.left: accentBar.right
-            anchors.leftMargin: 15
-            anchors.right: parent.right
-            anchors.rightMargin: 16
+            anchors.leftMargin: 12
+            anchors.right: timeColumn.left
+            anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
 
+            spacing: 5
+
             Text {
-                text: eventData ? eventData.title : ""
-                font.pixelSize: Fonts.px(14)
-                font.bold: true
-                font.family: Fonts.family
-                color: Theme.colorOnBackground
-                elide: Text.ElideRight
                 width: parent.width
+
+                text: eventData ? eventData.title : ""
+                font.family: Fonts.headerFamily
+                font.pixelSize: Fonts.px(14)
+                font.weight: Font.DemiBold
+
+                color: Theme.colorOnBackground
+
+                elide: Text.ElideRight
             }
 
             Text {
-                text: {
-                    if (!eventData) return "";
-                    let isAllDay = eventData.start.length === 10;
-                    
-                    let d = new Date(eventData.start);
-                    if (isAllDay) {
-                        let parts = eventData.start.split('-');
-                        d = new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0);
-                    }
-                    
-                    let endD = eventData.end ? new Date(eventData.end) : d;
-                    if (eventData.end && eventData.end.length === 10) {
-                        let parts = eventData.end.split('-');
-                        endD = new Date(parts[0], parts[1] - 1, parts[2], 23, 59, 59);
-                    }
+                width: parent.width
 
-                    let loc = Qt.locale("en_US");
-                    let fmt = (timeFormat === "24h") ? "HH:mm" : "h:mm AP";
-                    let now = new Date();
-                    
-                    let isOngoing = (d <= now && now <= endD);
-                    let ongoingBadge = isOngoing ? "  🔴 (Ongoing)" : "";
-                    
-                    if (isAllDay) {
-                        return d.toLocaleDateString(loc, "ddd MMM d") + " (All Day) • " + (eventData.calendar_name || "Unknown") + ongoingBadge;
-                    }
-                    
-                    let timeRange = d.toLocaleTimeString(loc, fmt);
-                    if (eventData.end && eventData.end !== eventData.start) {
-                        timeRange += " - " + endD.toLocaleTimeString(loc, fmt);
-                    }
-                    
-                    return d.toLocaleDateString(loc, "ddd MMM d") + " at " + timeRange + " • " + (eventData.calendar_name || "Unknown") + ongoingBadge;
+                text: {
+                    if (!eventData)
+                        return ""
+
+                    let parts = []
+
+                    if (eventData.calendar_name)
+                        parts.push(eventData.calendar_name)
+
+                    if (eventData.location)
+                        parts.push(eventData.location)
+
+                    return parts.join(" · ")
                 }
-                font.pixelSize: Fonts.px(12)
+
                 font.family: Fonts.family
+                font.pixelSize: Fonts.px(11)
+
                 color: Theme.colorOnSurfaceVariant
                 elide: Text.ElideRight
-                width: parent.width
+            }
+
+            Text {
+                visible: ongoing
+
+                text: "IN PROGRESS"
+                font.family: Fonts.family
+                font.pixelSize: Fonts.px(9)
+                font.weight: Font.Bold
+                color: Theme.tertiary
+            }
+        }
+
+        Column {
+            id: timeColumn
+
+            anchors.right: parent.right
+            anchors.rightMargin: horizontalPadding
+            anchors.verticalCenter: parent.verticalCenter
+
+            spacing: 4
+
+            Text {
+                text: timeRange
+
+                font.family: Fonts.timeFamily
+                font.pixelSize: Fonts.px(12)
+                font.weight: Font.Medium
+
+                color: Theme.primary
+                horizontalAlignment: Text.AlignRight
+            }
+
+            Text {
+                text: eventData && eventData.start
+                    ? formatDate(eventStart())
+                    : ""
+
+                font.family: Fonts.family
+                font.pixelSize: Fonts.px(10)
+
+                color: Theme.colorOnSurfaceVariant
+                horizontalAlignment: Text.AlignRight
             }
         }
     }
 
-    // The expanding details container
+    // Expanded event details
     Item {
         id: expandedDetails
+
         anchors.top: topRow.bottom
         anchors.left: parent.left
-        anchors.leftMargin: 35
         anchors.right: parent.right
-        anchors.rightMargin: 16
-        
-        // Fades in smoothly as it drops down
-        opacity: isExpanded ? 1.0 : 0.0
-        visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 200 } }
-        
-        height: detailCol.height + 15
+
+        anchors.leftMargin: 31
+        anchors.rightMargin: horizontalPadding
+
+        height: isExpanded ? detailColumn.implicitHeight + 20 : 0
+        opacity: isExpanded ? 1 : 0
+        visible: isExpanded
 
         Column {
-            id: detailCol
+            id: detailColumn
+
             width: parent.width
             spacing: 12
 
             Text {
-                text: {
-                    if (!eventData || !eventData.reminders || eventData.reminders.length === 0) return "🔔 No reminder set.";
-                    let textArr = eventData.reminders.map(r => r === 0 ? "At time of event" : r + " minutes before");
-                    return "🔔 Reminder: " + textArr.join(", ");
-                }
-                font.pixelSize: Fonts.px(12)
-                font.family: Fonts.family
-                font.bold: true
-                color: Theme.tertiary
                 width: parent.width
+
+                text: {
+                    if (!eventData || !eventData.reminders
+                        || eventData.reminders.length === 0)
+                        return "No reminder set"
+
+                    let reminders = eventData.reminders.map(
+                        r => r === 0
+                            ? "At time of event"
+                            : r + " min before"
+                    )
+
+                    return "Reminder · " + reminders.join(", ")
+                }
+
+                font.family: Fonts.family
+                font.pixelSize: Fonts.px(11)
+                font.weight: Font.Medium
+
+                color: Theme.tertiary
                 wrapMode: Text.WordWrap
             }
 
             Text {
-                text: eventData && eventData.description ? eventData.description : "No additional description."
-                font.pixelSize: Fonts.px(12)
+                width: parent.width
+
+                text: eventData && eventData.description
+                    ? eventData.description
+                    : "No additional description."
+
                 font.family: Fonts.family
+                font.pixelSize: Fonts.px(12)
+
                 color: Theme.colorOnSurfaceVariant
                 wrapMode: Text.WordWrap
-                width: parent.width
             }
 
-            // Beautiful Open in Browser Button
             Rectangle {
-                width: 140
-                height: 32
-                radius: 6
-                color: linkMouseArea.containsMouse ? Theme.secondary : Theme.primary
-                Behavior on color { ColorAnimation { duration: 150 } }
-                
+                width: 132
+                height: 30
+                radius: 7
+
+                color: Theme.primary
+
                 Row {
                     anchors.centerIn: parent
-                    spacing: 8
+                    spacing: 7
+
                     Text {
-                        text: "Open in Browser"
-                        font.pixelSize: Fonts.px(12)
-                        font.bold: true
+                        text: "Open in browser"
                         font.family: Fonts.family
+                        font.pixelSize: Fonts.px(11)
+                        font.weight: Font.DemiBold
                         color: Theme.colorOnPrimary
                     }
                 }
 
                 MouseArea {
-                    id: linkMouseArea
                     anchors.fill: parent
-                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (eventData && eventData.link) {
-                            Qt.openUrlExternally(eventData.link);
-                        }
-                    }
-                }
+
+                onClicked: {
+   		    let url = eventData?.link || ""
+    		    if (!url && eventData?.description) {
+        		let match = eventData.description.match(/https?:\/\/[^\s]+/)
+        	    if (match)
+            		url = match[0]
+    		    }
+    	    	    if (url)
+        	        Qt.openUrlExternally(url)
+		}
+	      }
             }
         }
     }

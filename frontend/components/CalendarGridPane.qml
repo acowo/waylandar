@@ -42,7 +42,7 @@ Item {
             Text {
                 text: root.currentMonthStr
                 font.pixelSize: Fonts.px(28)
-                font.bold: true
+                font.weight: Font.Medium
                 font.family: Fonts.headerFamily
                 color: Theme.colorOnBackground
                 anchors.verticalCenter: parent.verticalCenter
@@ -67,7 +67,7 @@ Item {
             width: parent.width
             spacing: 0
             Repeater {
-                model: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+                model: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
                 Text {
                     width: parent.width / 7
                     text: modelData

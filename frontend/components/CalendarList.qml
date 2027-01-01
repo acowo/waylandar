@@ -5,7 +5,7 @@ ListView {
     property var events: []
     
     model: events
-    spacing: 12
+    spacing: 7
     clip: true
     
     // Tracks which card is currently expanded!
@@ -104,15 +104,15 @@ ListView {
     section.criteria: ViewSection.FullString
     section.delegate: Item {
         width: ListView.view.width
-        height: 35
+        height: 31 
         
         Text {
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 8
+            anchors.bottomMargin: 7 
             text: section 
-            font.pixelSize: Fonts.px(13)
-            font.bold: true
-            font.family: Fonts.family
+            font.pixelSize: Fonts.px(12)
+            font.weight: Font.Medium
+            font.family: Fonts.headerFamily
             color: Theme.primary 
         }
         

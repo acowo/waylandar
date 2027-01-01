@@ -24,7 +24,7 @@ Item {
             width: parent.width
             text: "Upcoming Schedule"
             font.pixelSize: Fonts.px(18)
-            font.bold: true
+            font.weight: Font.Medium
             font.family: Fonts.headerFamily
             color: Theme.colorOnBackground
             elide: Text.ElideRight
