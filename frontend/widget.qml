@@ -24,6 +24,16 @@ ShellRoot {
         return count > 0 ? count : allRawCalendars.length;
     }
 
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/waylandar/Theme.qml"
+        watchChanges: true
+        onFileChanged: {
+            this.reload()
+            Quickshell.reload(false)
+        }
+    }
+
+
     property var calendarEvents: {
         let filtered = [];
         let now = currentTime;
@@ -339,8 +349,8 @@ ShellRoot {
                 right: true
             }
             margins {
-                top: 20
-                right: 20
+                top: 50
+                right: 15
             }
             
             implicitWidth: Math.max(360, Math.min(480, (modelData ? modelData.width : Screen.width) * 0.22))

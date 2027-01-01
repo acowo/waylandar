@@ -88,7 +88,7 @@ ShellRoot {
         currentMonthStr = d.toLocaleDateString(Qt.locale("en_US"), "MMMM yyyy");
         
         let lastDay = new Date(year, month + 1, 0);
-        let startOffset = d.getDay(); 
+        let startOffset = (d.getDay() + 6) % 7; 
         
         let daysArray = [];
         for (let i = startOffset - 1; i >= 0; i--) {
